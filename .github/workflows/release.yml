@@ -1,0 +1,82 @@
+# Push a tag such as v0.1.0 to build the Linux binaries and publish a release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Tags are not tied to branches, so check that this one marks a commit
+      # already merged into main.
+      - name: Check the tag is on main
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main ||
+            { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - name: Test
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+          VERSION: ${{ github.ref_name }}
+        run: |
+          mkdir dist
+          for arch in amd64 arm64; do
+            name="peekmate_${VERSION#v}_linux_${arch}"
+            mkdir "dist/$name"
+            GOOS=linux GOARCH=$arch go build -trimpath \
+              -ldflags="-s -w -X main.version=$VERSION" \
+              -o "dist/$name/peekmate" .
+            cp README.md LICENSE "dist/$name/"
+            tar -C dist -czf "dist/$name.tar.gz" "$name"
+          done
+          cd dist && sha256sum *.tar.gz > checksums.txt
+
+      - name: Release notes
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          # The commits since the previous tag, or all of them for the first release.
+          if prev=$(git describe --tags --abbrev=0 "$VERSION^" 2>/dev/null); then
+            range="$prev..$VERSION"
+          else
+            range="$VERSION"
+          fi
+          {
+            echo "## Changes"
+            echo
+            git log --no-merges --reverse --format='- %s (%h)' "$range"
+            echo
+            echo "The arm64 build is not tested yet."
+            if [ -n "$prev" ]; then
+              echo
+              echo "**Full changelog**: https://github.com/${{ github.repository }}/compare/$prev...$VERSION"
+            fi
+          } > dist/notes.md
+          cat dist/notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          gh release create "$VERSION" dist/*.tar.gz dist/checksums.txt \
+            --title "PeekMate $VERSION" \
+            --notes-file dist/notes.md

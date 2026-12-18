@@ -1,0 +1,28 @@
+# Build output
+/peekmate
+/sprite-overlay-go
+
+# Dependencies are pinned by go.mod and go.sum; recreate with `go mod vendor`.
+/vendor/
+
+# Sprite packs stay out of the repository (see README.md): art and manifest.
+/sprites/
+pack.json
+pack.json.bak
+*.webp
+*.gif
+*.png
+*.jpg
+*.jpeg
+*.apng
+*.avif
+*.psd
+*.kra
+*.xcf
+*.aseprite
+
+# Editors and tools
+*.orig
+*.swp
+.idea/
+.vscode/

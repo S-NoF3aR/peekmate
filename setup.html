@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PeekMate setup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f6f6f4; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #deded9;
+    --accent: #2f6fde; --accent-soft: #e3ecfb; --warn: #b3261e; --ok: #1e7b3a;
+    --head: #e07a1f; --eye: #2f6fde; --icon: #8a3ffc; --gaze: #c2185b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #18181a; --panel: #222225; --ink: #ececec; --muted: #9a9aa0; --line: #37373b;
+      --accent: #6d9cf2; --accent-soft: #263552; --warn: #f2756d; --ok: #63c27f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--ink);
+    display: grid; grid-template-rows: auto 1fr; height: 100vh; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line);
+    background: var(--panel); }
+  header h1 { font-size: 16px; margin: 0; }
+  header .folder { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  #status { font-size: 13px; max-width: 45%; }
+  #status.err { color: var(--warn); } #status.ok { color: var(--ok); }
+  main { display: grid; grid-template-columns: 170px 1fr 330px; min-height: 0; }
+  nav { border-right: 1px solid var(--line); padding: 12px 8px; background: var(--panel); }
+  nav button { display: block; width: 100%; text-align: left; margin: 2px 0; padding: 8px 10px; border: 0;
+    border-radius: 6px; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+  nav button:hover { background: var(--bg); }
+  nav button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  nav button small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+  #stage { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; min-height: 0; }
+  .toolbar { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line);
+    flex-wrap: wrap; }
+  .toolbar label { color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+  #view { overflow: auto; display: grid; place-items: center; padding: 16px; min-height: 0; }
+  canvas { background-color: #ccc; background-image:
+      linear-gradient(45deg, #bbb 25%, transparent 25%), linear-gradient(-45deg, #bbb 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #bbb 75%), linear-gradient(-45deg, transparent 75%, #bbb 75%);
+    background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; cursor: default;
+    box-shadow: 0 1px 4px rgba(0,0,0,.15); touch-action: none; }
+  #timeline { display: flex; gap: 1px; padding: 8px 12px 12px; overflow-x: auto; border-top: 1px solid var(--line); min-height: 52px; }
+  #timeline .cell { flex: 0 0 auto; width: 9px; height: 34px; border-radius: 2px; background: var(--line);
+    position: relative; cursor: pointer; }
+  #timeline .cell .bar { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); opacity: .35; }
+  #timeline .cell.closed { background: #444; }
+  #timeline .cell.now { outline: 2px solid var(--accent); outline-offset: 1px; }
+  aside { border-left: 1px solid var(--line); padding: 14px 16px; overflow-y: auto; background: var(--panel); }
+  aside h2 { font-size: 15px; margin: 0 0 6px; }
+  aside p { margin: 6px 0 10px; color: var(--muted); }
+  aside .row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+  aside .row > span:first-child { width: 92px; color: var(--muted); font-size: 13px; flex: 0 0 auto; }
+  aside .row > span + input + span { width: 34px; text-align: right; font-size: 12px; }
+  aside input[type=text] { flex: 1; min-width: 0; }
+  aside input[type=range] { flex: 1; }
+  input, select, button { font: inherit; color: inherit; }
+  input[type=text], select { padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); }
+  button.btn { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: pointer; }
+  button.btn:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td, th { padding: 4px 3px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  td input[type=text] { width: 100%; }
+  .muted { color: var(--muted); } .warn { color: var(--warn); }
+  .legend { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  .done { display: grid; place-items: center; height: 100vh; text-align: center; }
+  ul.problems { padding-left: 18px; margin: 6px 0; } ul.problems li { color: var(--warn); }
+</style>
+</head>
+<body>
+<header>
+  <h1>PeekMate setup</h1>
+  <span class="folder" id="folder"></span>
+  <span id="status"></span>
+  <button class="btn primary" id="save">Save pack.json</button>
+  <button class="btn" id="done">Done</button>
+</header>
+<main>
+  <nav id="steps"></nav>
+  <section id="stage">
+    <div class="toolbar">
+      <label>State <select id="stateSel"></select></label>
+      <label>Frame <input type="range" id="frameSel" min="0" value="0"> <span id="frameNo"></span></label>
+      <button class="btn" id="play">Play</button>
+      <label>Zoom <select id="zoomSel"><option>1</option><option>1.5</option><option selected>2</option><option>3</option><option>4</option></select></label>
+    </div>
+    <div id="view"><canvas id="cv"></canvas></div>
+    <div id="timeline"></div>
+  </section>
+  <aside id="panel"></aside>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const api = (path) => location.pathname + "api/" + path;
+const cv = $("cv"), ctx = cv.getContext("2d");
+
+const STEPS = [
+  ["animations", "Animations", "states and files"],
+  ["head", "Head", "turns toward the mouse"],
+  ["eyes", "Eyes", "mark them, then track"],
+  ["check", "Check", "scrub and fix blinks"],
+  ["icon", "Tray icon", "pick a square"],
+  ["preview", "Preview", "try it with the mouse"],
+];
+
+let M = null;          // the manifest being edited: the contents of pack.json
+let files = [];        // the WebP files in the folder
+const ui = {
+  step: "animations", state: null, frame: 0, zoom: 2, playing: false, timer: 0,
+  marks: {},           // state name -> [[x, y], [x, y]] on its first frame
+  radius: [12, 12], lid: 4, tilt: 0,
+  scores: {}, stale: false, drag: null, valid: false,
+  look: { head: [0, 0], eyes: [0, 0] }, mouse: null, lastTick: 0,
+};
+const images = new Map();   // "state/file/frame" or render key -> Image
+
+// ---------- loading and syncing ----------
+
+function status(text, kind) {
+  const el = $("status");
+  el.textContent = text || "";
+  el.className = kind || "";
+}
+
+async function call(path, body) {
+  const res = await fetch(api(path), body === undefined ? {} :
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error((await res.text()).trim() || res.statusText);
+  const type = res.headers.get("Content-Type") || "";
+  return type.startsWith("application/json") ? res.json() : null;
+}
+
+async function load() {
+  const info = await call("pack");
+  $("folder").textContent = info.folder;
+  files = info.files || [];
+  M = info.manifest;
+  M.states = M.states || [];
+  if (info.problem) status(info.problem, "err");
+  const eyes = M.face && M.face.eyes;
+  if (eyes) {
+    ui.radius = [...eyes.radius];
+    ui.tilt = eyes.tilt || 0;
+    for (const [name, m] of Object.entries(eyes.states || {})) {
+      ui.lid = m.lid || ui.lid;
+      if (m.track && m.track.length) ui.marks[name] = [[m.track[0][0], m.track[0][1]], [m.track[0][2], m.track[0][3]]];
+      else if (m.centers) ui.marks[name] = m.centers.map((c) => [...c]);
+    }
+  }
+  ui.state = M.states.length ? M.states[0].name : null;
+  fitZoom();
+  await sync();
+  const step = location.hash.slice(1);
+  if (STEPS.some(([id]) => id === step)) go(step); else render();
+}
+
+let syncTimer = 0;
+function changed() {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(sync, 200);
+  draw();
+}
+
+// sync hands the manifest to the server, which validates it and uses it
+// for frames and previews.
+async function sync() {
+  try {
+    await call("draft", M);
+    ui.valid = true;
+    if ($("status").className === "err") status("");
+  } catch (e) {
+    ui.valid = false;
+    status(e.message, "err");
+  }
+  draw();
+}
+
+function stateInfo(name) { return M.states.find((s) => s.name === name); }
+function fileOf(s) { return s.file || s.name + ".webp"; }
+function frameCount(name) {
+  const s = stateInfo(name);
+  const f = s && files.find((f) => f.file === fileOf(s));
+  return f && f.millis ? f.millis.length : 1;
+}
+function millis(name, i) {
+  const s = stateInfo(name);
+  const f = s && files.find((f) => f.file === fileOf(s));
+  return f && f.millis ? f.millis[i] : 100;
+}
+
+function frameImage(name, i) {
+  const s = stateInfo(name);
+  if (!s || !ui.valid) return null;
+  const key = name + "/" + fileOf(s) + "/" + M.width + "x" + M.height + "/" + i;
+  let img = images.get(key);
+  if (!img) {
+    img = new Image();
+    img.onload = draw;
+    img.src = api("frame?state=" + encodeURIComponent(name) + "&i=" + i);
+    images.set(key, img);
+  }
+  return img.complete && img.naturalWidth ? img : null;
+}
+
+// ---------- drawing ----------
+
+function fitZoom() {
+  if (!M.height) return;
+  const room = Math.max(200, window.innerHeight - 190);
+  const z = Math.max(1, Math.min(4, Math.floor((room / M.height) * 2) / 2));
+  ui.zoom = z;
+  $("zoomSel").value = String(z);
+}
+
+function toCanvas(x, y) { return [x * ui.zoom, y * ui.zoom]; }
+function toSprite(e) {
+  const r = cv.getBoundingClientRect();
+  return [(e.clientX - r.left) / ui.zoom, (e.clientY - r.top) / ui.zoom];
+}
+
+let previewImg = null;
+function draw() {
+  if (!M || !M.width) return;
+  const w = M.width * ui.zoom, h = M.height * ui.zoom;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  ctx.clearRect(0, 0, w, h);
+  const img = ui.step === "preview" ? previewImg : frameImage(ui.state, ui.frame);
+  if (img) ctx.drawImage(img, 0, 0, w, h);
+  if (ui.step === "head") drawHead(true);
+  if (ui.step === "eyes") { drawHead(false); drawMarks(); }
+  if (ui.step === "check") drawTracked();
+  if (ui.step === "icon") drawIcon();
+  $("frameNo").textContent = (ui.frame + 1) + " / " + frameCount(ui.state);
+  drawTimeline();
+}
+
+function ellipse(x, y, rx, ry, angle, color, width, dash) {
+  const [cx, cy] = toCanvas(x, y);
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineWidth = width || 2; ctx.setLineDash(dash || []);
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, Math.max(1, rx * ui.zoom), Math.max(1, ry * ui.zoom), angle || 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+function handle(x, y, color) {
+  const [cx, cy] = toCanvas(x, y);
+  ctx.save();
+  ctx.fillStyle = "#fff"; ctx.strokeStyle = color; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+function hline(y, color, label) {
+  const [, cy] = toCanvas(0, y);
+  ctx.save();
+  ctx.strokeStyle = color; ctx.setLineDash([6, 4]); ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(cv.width, cy); ctx.stroke();
+  ctx.fillStyle = color; ctx.font = "12px system-ui"; ctx.fillText(label, 6, cy - 4);
+  ctx.restore();
+}
+
+function head() { return M.face && M.face.head; }
+function gaze() { return (M.face && M.face.gaze_origin) || (head() && head().center); }
+
+function drawHead(handles) {
+  const hd = head();
+  if (!hd) return;
+  ellipse(hd.center[0], hd.center[1], hd.radius[0], hd.radius[1], 0, "#e07a1f", 2, handles ? [] : [4, 4]);
+  if (!handles) return;
+  hline(hd.neck[0], "#e07a1f", "neck: motion starts fading");
+  hline(hd.neck[1], "#e07a1f", "neck: nothing below moves");
+  handle(hd.center[0], hd.center[1], "#e07a1f");
+  handle(hd.center[0] + hd.radius[0], hd.center[1], "#e07a1f");
+  handle(hd.center[0], hd.center[1] - hd.radius[1], "#e07a1f");
+  const g = gaze();
+  const [gx, gy] = toCanvas(g[0], g[1]);
+  ctx.save(); ctx.strokeStyle = "#c2185b"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(gx - 8, gy); ctx.lineTo(gx + 8, gy); ctx.moveTo(gx, gy - 8); ctx.lineTo(gx, gy + 8); ctx.stroke();
+  ctx.restore();
+}
+
+function marksFor(name) {
+  return ui.marks[name] || ui.marks[M.states[0] && M.states[0].name] || defaultMarks();
+}
+function defaultMarks() {
+  const hd = head();
+  if (!hd) return [[M.width * 0.45, M.height * 0.2], [M.width * 0.55, M.height * 0.2]];
+  const dx = hd.radius[0] * 0.35, y = hd.center[1] - hd.radius[1] * 0.1;
+  return [[hd.center[0] - dx, y], [hd.center[0] + dx, y]];
+}
+
+function drawMarks() {
+  const marks = marksFor(ui.state);
+  const own = !!ui.marks[ui.state];
+  marks.forEach((m, i) => {
+    ellipse(m[0], m[1], ui.radius[i], ui.lid, ui.tilt, "#2f6fde", 2, own ? [] : [4, 4]);
+    handle(m[0], m[1], "#2f6fde");
+  });
+}
+
+function trackOf(name) {
+  const e = M.face && M.face.eyes;
+  return e && e.states && e.states[name] && e.states[name].track;
+}
+
+function drawTracked() {
+  const t = trackOf(ui.state);
+  if (!t || !t[ui.frame]) return;
+  const r = t[ui.frame];
+  const closed = r[5] > 0.5;
+  for (let i = 0; i < 2; i++) {
+    ellipse(r[2 * i], r[2 * i + 1], ui.radius[i], ui.lid, ui.tilt + r[4], closed ? "#888" : "#2f6fde", 2, closed ? [3, 3] : []);
+    handle(r[2 * i], r[2 * i + 1], closed ? "#888" : "#2f6fde");
+  }
+}
+
+function drawIcon() {
+  const ic = M.icon || defaultIcon();
+  const [x, y] = toCanvas(ic.x, ic.y);
+  ctx.save(); ctx.strokeStyle = "#8a3ffc"; ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, ic.size * ui.zoom, ic.size * ui.zoom); ctx.restore();
+  handle(ic.x + ic.size / 2, ic.y + ic.size / 2, "#8a3ffc");
+  handle(ic.x + ic.size, ic.y + ic.size, "#8a3ffc");
+}
+function defaultIcon() {
+  const hd = head();
+  if (!hd) { const s = Math.min(M.width, M.height); return { x: (M.width - s) / 2, y: 0, size: s }; }
+  const s = 2.7 * Math.max(hd.radius[0], hd.radius[1]);
+  return { x: hd.center[0] - s / 2, y: hd.center[1] - s / 2, size: s };
+}
+
+function drawTimeline() {
+  const tl = $("timeline");
+  const n = frameCount(ui.state);
+  const t = trackOf(ui.state);
+  const scores = ui.scores[ui.state];
+  const top = scores ? Math.max(...scores) || 1 : 1;
+  if (tl.childElementCount !== n || tl.dataset.state !== ui.state) {
+    tl.innerHTML = "";
+    tl.dataset.state = ui.state;
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement("div");
+      c.className = "cell";
+      c.innerHTML = '<div class="bar"></div>';
+      c.onclick = () => { setFrame(i); };
+      tl.appendChild(c);
+    }
+  }
+  [...tl.children].forEach((c, i) => {
+    c.classList.toggle("now", i === ui.frame);
+    c.classList.toggle("closed", !!(t && t[i] && t[i][5] > 0.5));
+    c.title = "frame " + (i + 1) + (t && t[i] ? (t[i][5] > 0.5 ? ", eyes closed" : "") : "");
+    c.firstChild.style.height = scores ? (100 * scores[i] / top) + "%" : "0";
+  });
+}
+
+// ---------- canvas interaction ----------
+
+function near(p, x, y) { return Math.hypot((p[0] - x) * ui.zoom, (p[1] - y) * ui.zoom) < 9; }
+
+cv.addEventListener("pointerdown", (e) => {
+  const [x, y] = toSprite(e);
+  ui.drag = pickHandle(x, y);
+  if (ui.drag) { cv.setPointerCapture(e.pointerId); e.preventDefault(); }
+});
+cv.addEventListener("pointermove", (e) => {
+  const [x, y] = toSprite(e);
+  if (!ui.drag) { cv.style.cursor = pickHandle(x, y) ? "grab" : "default"; return; }
+  ui.drag(Math.round(x * 4) / 4, Math.round(y * 4) / 4);
+  changed();
+});
+cv.addEventListener("pointerup", () => { if (ui.drag) { ui.drag = null; renderPanel(); } });
+
+// pickHandle returns a function that moves whatever is under (x, y).
+function pickHandle(x, y) {
+  if (ui.step === "head" && head()) {
+    const hd = head(), g = gaze();
+    if (near(hd.center, x, y)) return (nx, ny) => { hd.center = [nx, ny]; };
+    if (near([hd.center[0] + hd.radius[0], hd.center[1]], x, y)) return (nx) => { hd.radius[0] = Math.max(2, nx - hd.center[0]); };
+    if (near([hd.center[0], hd.center[1] - hd.radius[1]], x, y)) return (_, ny) => { hd.radius[1] = Math.max(2, hd.center[1] - ny); };
+    if (near(g, x, y)) return (nx, ny) => { M.face.gaze_origin = [nx, ny]; };
+    for (const k of [0, 1]) {
+      if (Math.abs((hd.neck[k] - y) * ui.zoom) < 6) return (_, ny) => {
+        hd.neck[k] = ny;
+        if (hd.neck[0] >= hd.neck[1] - 1) hd.neck[1 - k] = k === 0 ? ny + 1 : ny - 1;
+      };
+    }
+  }
+  if (ui.step === "eyes" && head()) {
+    const marks = marksFor(ui.state);
+    for (const i of [0, 1]) {
+      if (near(marks[i], x, y)) return (nx, ny) => {
+        const m = ui.marks[ui.state] || marks.map((p) => [...p]);
+        m[i] = [nx, ny];
+        ui.marks[ui.state] = m;
+        ui.stale = true;
+      };
+    }
+  }
+  if (ui.step === "check") {
+    const t = trackOf(ui.state);
+    const r = t && t[ui.frame];
+    if (r) for (const i of [0, 1]) {
+      if (near([r[2 * i], r[2 * i + 1]], x, y)) return (nx, ny) => { r[2 * i] = nx; r[2 * i + 1] = ny; };
+    }
+  }
+  if (ui.step === "icon") {
+    const ic = M.icon || (M.icon = defaultIcon());
+    if (near([ic.x + ic.size, ic.y + ic.size], x, y)) return (nx, ny) => { ic.size = Math.max(8, Math.max(nx - ic.x, ny - ic.y)); };
+    if (near([ic.x + ic.size / 2, ic.y + ic.size / 2], x, y)) return (nx, ny) => { ic.x = nx - ic.size / 2; ic.y = ny - ic.size / 2; };
+  }
+  return null;
+}
+
+// ---------- frames and playback ----------
+
+function setFrame(i) {
+  const n = frameCount(ui.state);
+  ui.frame = ((i % n) + n) % n;
+  $("frameSel").value = ui.frame;
+  if (ui.step === "check") renderPanel();
+  draw();
+}
+
+function setState(name) {
+  ui.state = name;
+  $("stateSel").value = name;
+  $("frameSel").max = frameCount(name) - 1;
+  setFrame(ui.step === "eyes" ? 0 : Math.min(ui.frame, frameCount(name) - 1));
+  for (let i = 0; i < frameCount(name); i++) frameImage(name, i);
+  renderPanel();
+}
+
+function tick() {
+  if (!ui.playing) return;
+  setFrame(ui.frame + 1);
+  ui.timer = setTimeout(tick, millis(ui.state, ui.frame));
+}
+function setPlaying(on) {
+  ui.playing = on;
+  $("play").textContent = on ? "Pause" : "Play";
+  clearTimeout(ui.timer);
+  if (on) ui.timer = setTimeout(tick, millis(ui.state, ui.frame));
+}
+
+// ---------- preview ----------
+
+// The overlay's pointer logic: aim from the gaze origin, eyes quicker than
+// the head.
+let pending = false;
+function previewLoop(now) {
+  if (ui.step !== "preview") return;
+  const dt = Math.min(0.25, (now - (ui.lastTick || now)) / 1000);
+  ui.lastTick = now;
+  let target = [0, 0];
+  if (ui.mouse && M.face) {
+    const g = gaze();
+    const dx = ui.mouse[0] / M.width - g[0] / M.width;
+    const dy = (ui.mouse[1] / M.height - g[1] / M.height) * 1.5;
+    const dist = Math.hypot(dx, dy, 0.45);
+    target = [dx / dist, dy / dist];
+  }
+  const ease = (p, tau) => { const f = 1 - Math.exp(-dt / tau); p[0] += (target[0] - p[0]) * f; p[1] += (target[1] - p[1]) * f; };
+  ease(ui.look.eyes, 0.062);
+  ease(ui.look.head, 0.17);
+  if (!pending && ui.valid) {
+    pending = true;
+    const q = (v) => v.toFixed(3);
+    const img = new Image();
+    img.onload = () => { previewImg = img; pending = false; draw(); };
+    img.onerror = () => { pending = false; };
+    img.src = api("render?state=" + encodeURIComponent(ui.state) + "&i=" + ui.frame +
+      "&hx=" + q(ui.look.head[0]) + "&hy=" + q(ui.look.head[1]) + "&ex=" + q(ui.look.eyes[0]) + "&ey=" + q(ui.look.eyes[1]));
+  }
+  requestAnimationFrame(previewLoop);
+}
+window.addEventListener("pointermove", (e) => { if (ui.step === "preview") ui.mouse = toSprite(e); });
+
+// ---------- tracking ----------
+
+async function track() {
+  const eyes = {};
+  for (const s of M.states) if (ui.marks[s.name]) eyes[s.name] = ui.marks[s.name];
+  const rest = marksFor(M.states[0].name);
+  status("Tracking the eyes through every frame…");
+  $("trackBtn") && ($("trackBtn").disabled = true);
+  try {
+    const res = await call("track", { eyes, rest, radius: ui.radius, lid: ui.lid });
+    const states = {};
+    for (const s of M.states) states[s.name] = { lid: ui.lid, track: res.tracks[s.name] };
+    M.face.eyes = { radius: [...ui.radius], tilt: ui.tilt, states };
+    ui.scores = res.scores;
+    ui.stale = false;
+    status("Tracked " + M.states.length + " states. Check the result, then save.", "ok");
+    await sync();
+    go("check");
+  } catch (e) {
+    status(e.message, "err");
+  } finally {
+    $("trackBtn") && ($("trackBtn").disabled = false);
+  }
+}
+
+// Radius, lid and tilt live in the tracked eyes too; keep them in step.
+function eyeSizeChanged() {
+  const e = M.face && M.face.eyes;
+  if (e) {
+    e.radius = [...ui.radius];
+    e.tilt = ui.tilt;
+    for (const m of Object.values(e.states || {})) m.lid = ui.lid;
+  }
+  changed();
+}
+
+// ---------- side panel ----------
+
+function go(step) {
+  ui.step = step;
+  if (step === "eyes") setFrame(0);
+  if (step === "preview") { setPlaying(true); ui.lastTick = 0; requestAnimationFrame(previewLoop); }
+  render();
+}
+
+function render() {
+  $("steps").innerHTML = "";
+  for (const [id, title, sub] of STEPS) {
+    const b = document.createElement("button");
+    b.className = id === ui.step ? "on" : "";
+    b.innerHTML = title + "<small>" + sub + "</small>";
+    b.onclick = () => go(id);
+    $("steps").appendChild(b);
+  }
+  const sel = $("stateSel");
+  sel.innerHTML = "";
+  for (const s of M.states) sel.add(new Option(s.label || s.name, s.name));
+  if (ui.state && stateInfo(ui.state)) sel.value = ui.state;
+  else if (M.states.length) ui.state = M.states[0].name;
+  $("frameSel").max = Math.max(0, frameCount(ui.state) - 1);
+  renderPanel();
+  draw();
+}
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function renderPanel() {
+  const p = $("panel");
+  const panels = { animations: panelAnimations, head: panelHead, eyes: panelEyes, check: panelCheck, icon: panelIcon, preview: panelPreview };
+  p.innerHTML = "";
+  panels[ui.step](p);
+}
+
+function panelAnimations(p) {
+  const bad = files.filter((f) => f.problem || f.width !== M.width || f.height !== M.height);
+  const used = new Set(M.states.map(fileOf));
+  const free = files.filter((f) => !f.problem && f.width === M.width && f.height === M.height && !used.has(f.file));
+  p.innerHTML = `<h2>Animations</h2>
+    <p>Each state is one animated WebP. The first state plays at launch; state names are also the commands, as in <code>peekmate thinking</code>.</p>
+    <div class="row"><span>Pack name</span><input type="text" id="pname" value="${esc(M.name || "")}"></div>
+    <div class="row"><span>Canvas</span><b>${M.width || "?"} × ${M.height || "?"}</b></div>
+    <table><tr><th>Name</th><th>Menu label</th><th>Frames</th><th></th></tr>
+    ${M.states.map((s, i) => `<tr>
+      <td><input type="text" data-i="${i}" data-k="name" value="${esc(s.name)}"></td>
+      <td><input type="text" data-i="${i}" data-k="label" value="${esc(s.label || "")}" placeholder="${esc(s.name)}"></td>
+      <td class="muted">${frameCount(s.name)}</td>
+      <td><button class="btn" data-up="${i}" title="Move up" ${i ? "" : "disabled"}>↑</button>
+          <button class="btn" data-del="${i}" title="Remove">✕</button></td></tr>
+      <tr><td colspan="4" class="muted" style="font-size:12px">${esc(fileOf(s))}</td></tr>`).join("")}
+    </table>
+    ${free.length ? `<div class="row"><select id="addSel">${free.map((f) => `<option>${esc(f.file)}</option>`).join("")}</select>
+      <button class="btn" id="addBtn">Add state</button></div>` : ""}
+    ${bad.length ? `<p>These files cannot be used:</p><ul class="problems">${bad.map((f) =>
+      `<li>${esc(f.file)}: ${esc(f.problem || `${f.width}×${f.height}, but the pack is ${M.width}×${M.height}`)}</li>`).join("")}</ul>` : ""}
+    ${files.length ? "" : `<p class="warn">There are no WebP files in this folder yet. Add animated WebPs and reload.</p>`}`;
+  $("pname").oninput = (e) => { M.name = e.target.value; changed(); };
+  p.querySelectorAll("input[data-k]").forEach((el) => el.onchange = () => {
+    const s = M.states[+el.dataset.i], k = el.dataset.k, v = el.value.trim();
+    if (k === "name") renameState(s, v.toLowerCase());
+    else if (v) s.label = v; else delete s.label;
+    changed(); render();
+  });
+  p.querySelectorAll("[data-up]").forEach((b) => b.onclick = () => {
+    const i = +b.dataset.up;
+    [M.states[i - 1], M.states[i]] = [M.states[i], M.states[i - 1]];
+    changed(); render();
+  });
+  p.querySelectorAll("[data-del]").forEach((b) => b.onclick = () => {
+    const s = M.states.splice(+b.dataset.del, 1)[0];
+    if (M.face && M.face.eyes && M.face.eyes.states) delete M.face.eyes.states[s.name];
+    delete ui.marks[s.name];
+    changed(); render();
+  });
+  if ($("addBtn")) $("addBtn").onclick = () => {
+    const file = $("addSel").value;
+    let name = file.replace(/\.webp$/i, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|[-_]+$/g, "") || "state";
+    while (stateInfo(name)) name += "-2";
+    M.states.push(file === name + ".webp" ? { name } : { name, file });
+    ui.stale = true;
+    changed(); render();
+  };
+}
+
+function renameState(s, name) {
+  if (!name || name === s.name) return;
+  if (!s.file) s.file = fileOf(s);
+  const e = M.face && M.face.eyes;
+  if (e && e.states && e.states[s.name]) { e.states[name] = e.states[s.name]; delete e.states[s.name]; }
+  if (ui.marks[s.name]) { ui.marks[name] = ui.marks[s.name]; delete ui.marks[s.name]; }
+  if (ui.state === s.name) ui.state = name;
+  s.name = name;
+  if (s.file === name + ".webp") delete s.file;
+}
+
+function panelHead(p) {
+  const on = !!M.face;
+  p.innerHTML = `<h2>Head</h2>
+    <p>The head turns toward the mouse. Fit the <span class="legend" style="background:#e07a1f"></span>orange
+    ellipse to the face: drag its centre and the handles on its right and top edge.</p>
+    <p>Drag the two dashed lines to the neck: above the upper one the head moves fully, below the lower one nothing moves.
+    Keep hands and shoulders below it. The <span class="legend" style="background:#c2185b"></span>cross is where the
+    character looks from; usually between the eyes.</p>
+    <div class="row"><label><input type="checkbox" id="faceOn" ${on ? "checked" : ""}> Follow the mouse</label></div>
+    ${on ? "" : `<p class="muted">Off: the character plays its animations without looking around.</p>`}`;
+  $("faceOn").onchange = (e) => {
+    if (e.target.checked) {
+      const c = [M.width / 2, M.height * 0.2], r = M.width * 0.18;
+      M.face = { head: { center: c, radius: [r, r], neck: [c[1] + r * 0.6, c[1] + r * 1.6] } };
+    } else delete M.face;
+    changed(); renderPanel();
+  };
+}
+
+function panelEyes(p) {
+  if (!M.face) { p.innerHTML = `<h2>Eyes</h2><p>Turn on <b>Follow the mouse</b> in the Head step first.</p>`; return; }
+  const own = !!ui.marks[ui.state];
+  const first = M.states[0] && M.states[0].name;
+  const tracked = !!(M.face.eyes && M.face.eyes.states && Object.keys(M.face.eyes.states).length);
+  const curves = M.face.eyes && Object.values(M.face.eyes.states || {}).some((m) => !m.track);
+  p.innerHTML = `<h2>Eyes</h2>
+    <p>On the first frame of each state, drag the two <span class="legend" style="background:#2f6fde"></span>blue
+    marks onto the eyes and size the ellipses to fit them. The first frame should show the eyes open.</p>
+    <div class="row"><span>Left width</span><input type="range" id="r0" min="2" max="60" step="0.2" value="${ui.radius[0]}"><span class="muted">${ui.radius[0]}</span></div>
+    <div class="row"><span>Right width</span><input type="range" id="r1" min="2" max="60" step="0.2" value="${ui.radius[1]}"><span class="muted">${ui.radius[1]}</span></div>
+    <div class="row"><span>Height</span><input type="range" id="lid" min="1" max="30" step="0.1" value="${ui.lid}"><span class="muted">${ui.lid}</span></div>
+    <div class="row"><span>Angle</span><input type="range" id="tilt" min="-1" max="1" step="0.01" value="${ui.tilt}"><span class="muted">${ui.tilt}</span></div>
+    <p>${ui.state === first ? `This is the first state; states you do not mark use these positions.` :
+      own ? `<b>${esc(ui.state)}</b> has its own marks. <button class="btn" id="resetMarks">Use ${esc(first)}'s</button>` :
+      `<b>${esc(ui.state)}</b> uses ${esc(first)}'s marks (dashed). Drag them if its eyes sit elsewhere.`}</p>
+    <p>Check every state in the <b>State</b> menu above, then:</p>
+    <button class="btn primary" id="trackBtn">Track the eyes</button>
+    ${ui.stale && tracked ? `<p class="warn">The marks changed since the last tracking. Track again.</p>` : ""}
+    ${curves ? `<p class="muted">This pack moves its eyes with hand-written curves. Tracking replaces them with measured positions.</p>` : ""}
+    <div class="row"><label><input type="checkbox" id="eyesOn" ${M.face.eyes ? "checked" : ""}> Eyes follow the mouse</label></div>`;
+  const slider = (id, set) => $(id).oninput = (e) => { set(+e.target.value); e.target.nextElementSibling.textContent = e.target.value; eyeSizeChanged(); };
+  slider("r0", (v) => ui.radius[0] = v);
+  slider("r1", (v) => ui.radius[1] = v);
+  slider("lid", (v) => ui.lid = v);
+  slider("tilt", (v) => ui.tilt = v);
+  $("trackBtn").onclick = track;
+  if ($("resetMarks")) $("resetMarks").onclick = () => { delete ui.marks[ui.state]; ui.stale = true; changed(); renderPanel(); };
+  $("eyesOn").onchange = (e) => {
+    if (!e.target.checked) { delete M.face.eyes; changed(); renderPanel(); }
+    else track();
+  };
+}
+
+function panelCheck(p) {
+  const t = trackOf(ui.state);
+  if (!t) { p.innerHTML = `<h2>Check</h2><p>Track the eyes in the Eyes step first.</p>`; return; }
+  const r = t[ui.frame];
+  const closedCount = t.filter((r) => r[5] > 0.5).length;
+  p.innerHTML = `<h2>Check</h2>
+    <p>Play or scrub through each state. The ellipses should stay on the eyes. If one slips, drag it back on that frame.</p>
+    <p>Dark frames in the timeline are blinks: there the eyes are treated as closed and do not move. The faint bars show
+    how different each frame's eyes look from the first; blinks stand out.</p>
+    <div class="row"><label><input type="checkbox" id="closed" ${r[5] > 0.5 ? "checked" : ""}> Eyes closed on frame ${ui.frame + 1}</label></div>
+    <p class="muted">${esc(ui.state)}: ${t.length} frames, ${closedCount} with closed eyes.</p>`;
+  $("closed").onchange = (e) => { r[5] = e.target.checked ? 1 : 0; changed(); };
+}
+
+function panelIcon(p) {
+  p.innerHTML = `<h2>Tray icon</h2>
+    <p>The tray icon is this square of the first frame. Drag its centre to move it and its corner to resize it.</p>
+    <button class="btn" id="iconReset">Fit to the face</button>`;
+  $("iconReset").onclick = () => { delete M.icon; M.icon = defaultIcon(); changed(); };
+}
+
+function panelPreview(p) {
+  p.innerHTML = `<h2>Preview</h2>
+    <p>Move the mouse anywhere on this page: the character looks at it, the way it will on the desktop. Switch states
+    above to try each one.</p>
+    <p>When it looks right, save, then run</p>
+    <pre style="white-space:pre-wrap">peekmate --pack ${esc($("folder").textContent)}</pre>`;
+}
+
+// ---------- header and toolbar ----------
+
+$("stateSel").onchange = (e) => setState(e.target.value);
+$("frameSel").oninput = (e) => setFrame(+e.target.value);
+$("play").onclick = () => setPlaying(!ui.playing);
+$("zoomSel").onchange = (e) => { ui.zoom = +e.target.value; draw(); };
+$("save").onclick = async () => {
+  try {
+    const res = await call("save", M);
+    status("Saved " + res.saved, "ok");
+  } catch (e) {
+    status(e.message, "err");
+  }
+};
+$("done").onclick = async () => {
+  if (!confirm("Stop the setup? Unsaved changes are lost.")) return;
+  try { await call("quit", {}); } catch (e) { /* the server is gone either way */ }
+  document.body.innerHTML = `<div class="done"><div><h2>Setup stopped</h2><p>You can close this tab.</p></div></div>`;
+};
+
+load().catch((e) => status(e.message, "err"));
+</script>
+</body>
+</html>
