@@ -67,7 +67,11 @@ when `sprites/` holds a pack.
 
 - The user may have their own PeekMate running. Because of the single
   instance, starting another one forwards to theirs. Run test copies on a
-  private bus: `dbus-run-session -- ./peekmate --pack DIR`.
+  private bus **and** with a private runtime directory:
+  `XDG_RUNTIME_DIR=$(mktemp -d) dbus-run-session -- ./peekmate --pack DIR`.
+  With the real directory, the private bus can start a second document
+  portal there. When it exits, the user's `/run/user/UID/doc` mount can go
+  with it, and no Flatpak app starts until `xdg-document-portal` restarts.
 - `peekmate setup` opens the browser with `xdg-open`. For automated tests,
   put a dummy `xdg-open` first on `PATH` and talk to the printed URL.
 - The global shortcut needs the user to confirm a desktop dialog; it cannot
