@@ -24,8 +24,8 @@ the top of the repository. The module path is `github.com/S-NoF3aR/peekmate`.
   (`setup.go`, `setup.html`, `track.go`).
 - `peekmate claude-hook` is run by the Claude Code plugin in
   `claude-plugin/` on every session event, and Claude Code waits for it. Keep
-  it fast (no GTK), silent and always successful, and never forward prompts,
-  replies or tool data.
+  it fast (no GTK), silent and always successful, and never forward prompts
+  or tool data. Replies are forwarded only while the speech bubble is on.
   Raise the version in `plugin.json` when the plugin changes, or installed
   copies do not update.
 

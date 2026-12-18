@@ -116,8 +116,8 @@ Otherwise it uses the first folder holding a `pack.json` among:
 2. `~/.local/share/peekmate/pack`
 
 Drag the character into place. Right-click it for the animations, three
-sizes, click-through, the global shortcut, and Quit. Transparent pixels
-pass clicks through to the window underneath.
+sizes, click-through, the global shortcut, the speech bubble (still a test), and
+Quit. Transparent pixels pass clicks through to the window underneath.
 
 **Click through character** also makes the character itself ignore the
 mouse. To get dragging back, untick it in the tray menu, press the global
@@ -166,8 +166,24 @@ Start PeekMate as usual. Sessions that were already open follow after
 - Only sessions on the same computer and desktop login are followed, not
   cloud sessions.
 - The plugin passes on the kind of event and the session's ID over a socket in
-  `$XDG_RUNTIME_DIR` that only you can open. Prompts and replies are never
-  passed on, and nothing goes over the network.
+  `$XDG_RUNTIME_DIR` that only you can open. Prompts are never passed on,
+  replies only while the speech bubble is on, and nothing goes over the
+  network.
+
+### Speech bubble (test)
+
+> **This is still a test.** The speech bubble may change or be removed in a
+> later version. With several Claude Code sessions writing at the same time, it
+> jumps between them and can lose text.
+
+Right-click the character and turn on **Speech bubble for Claude Code (test)**
+to see what Claude writes in a bubble next to it. It is off by default.
+
+The bubble shows the last few lines of the reply as plain text, without code
+blocks, and disappears after you had time to read it or when you send the next
+prompt. The character shows its `answering` animation for as long as the bubble
+is up, even when Claude has already moved on to the next step. Clicks pass
+through it. It needs X11 or XWayland, which PeekMate uses whenever there is one.
 
 ## Tray icon and global shortcut
 
@@ -290,6 +306,7 @@ Shift + right-click opens the compositor's window menu.
 | `shortcut.go` | Global shortcut through the desktop portal |
 | `settings.go` | Saved settings |
 | `claude.go` | Following Claude Code sessions, and the hook command that reports them |
+| `speech.go`, `bubble.go` | The text for the speech bubble, and its window |
 | `claude-plugin/`, `.claude-plugin/` | The Claude Code plugin and the marketplace file that lists it |
 | `version.go` | `--version`, from the build info or `-ldflags -X main.version` |
 | `native_linux.go` | Bindings for the native library functions used |

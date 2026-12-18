@@ -39,12 +39,16 @@ const (
 )
 
 // claudeEvent holds the fields used from a hook's input. The hook forwards
-// only these, so prompts, replies and tool output never leave its process.
+// only these, so prompts and tool output never leave its process.
 type claudeEvent struct {
 	Name    string `json:"hook_event_name"`
 	Session string `json:"session_id"`
 	// Agent is set on events from inside a subagent.
 	Agent string `json:"agent_id,omitempty"`
+	// Message and Text say what Claude writes. The hook drops them unless
+	// the speech bubble is on.
+	Message string `json:"message_id,omitempty"`
+	Text    string `json:"delta,omitempty"`
 }
 
 // claudeSession is what one working session is doing.
@@ -170,10 +174,11 @@ type claudeListener struct {
 	path   string
 	events chan claudeEvent
 	state  atomic.Value // string: the state the character should show
+	text   atomic.Value // string: the text for the speech bubble
 }
 
 // listenClaude starts listening. changed runs on another goroutine whenever
-// the state changes, so it must hand the work to the GTK thread.
+// the state or the text changes, so it must hand the work to the GTK thread.
 func listenClaude(changed func()) (*claudeListener, error) {
 	path, err := claudeSocket()
 	if err != nil {
@@ -198,6 +203,7 @@ func listenClaude(changed func()) (*claudeListener, error) {
 	}
 	l := &claudeListener{conn: conn, path: path, events: make(chan claudeEvent, 16)}
 	l.state.Store("")
+	l.text.Store("")
 	go l.read()
 	go l.follow(changed)
 	return l, nil
@@ -206,7 +212,7 @@ func listenClaude(changed func()) (*claudeListener, error) {
 // read passes on events until the socket is closed.
 func (l *claudeListener) read() {
 	defer close(l.events)
-	buf := make([]byte, 4096)
+	buf := make([]byte, 8*speechKept) // JSON takes up to six bytes for one
 	for {
 		n, _, err := l.conn.ReadFromUnix(buf)
 		if err != nil {
@@ -219,10 +225,10 @@ func (l *claudeListener) read() {
 	}
 }
 
-// follow owns the tracker and reports each change of the state, also those
-// that come from time passing.
+// follow owns the tracker and reports each change of the state or text, also
+// those that come from time passing.
 func (l *claudeListener) follow(changed func()) {
-	tracker := make(claudeTracker)
+	tracker, speech := make(claudeTracker), claudeSpeech{}
 	timer := time.NewTimer(time.Hour)
 	defer timer.Stop()
 	for {
@@ -232,15 +238,21 @@ func (l *claudeListener) follow(changed func()) {
 				return
 			}
 			tracker.add(ev, time.Now())
+			speech.add(ev, time.Now())
 		case <-timer.C:
 		}
 		state, wait := tracker.target(time.Now())
+		text, read := speech.target(time.Now())
+		if wait == 0 || read > 0 && read < wait {
+			wait = read
+		}
 		if wait == 0 {
 			wait = time.Hour
 		}
 		timer.Reset(wait)
-		if state != l.state.Load() {
+		if state != l.state.Load() || text != l.text.Load() {
 			l.state.Store(state)
+			l.text.Store(text)
 			changed()
 		}
 	}
@@ -263,6 +275,10 @@ func runClaudeHook(in io.Reader) {
 	if json.NewDecoder(in).Decode(&ev) != nil {
 		return
 	}
+	if s, err := loadSettings(); err != nil || !s.Bubble || ev.Name != "MessageDisplay" {
+		ev.Message, ev.Text = "", ""
+	}
+	ev.Text = lastBytes(ev.Text, speechKept)
 	path, err := claudeSocket()
 	if err != nil {
 		return

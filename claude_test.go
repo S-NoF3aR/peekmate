@@ -144,6 +144,7 @@ func TestClaudeState(t *testing.T) {
 // covers a leftover socket file and a second copy.
 func TestClaudeHook(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	runClaudeHook(strings.NewReader(`{"hook_event_name":"Stop","session_id":"a"}`)) // nobody listens
 	path, err := claudeSocket()
 	if err != nil {
@@ -184,6 +185,23 @@ func TestClaudeHook(t *testing.T) {
 		case <-time.After(5 * time.Second):
 			t.Fatalf("no change to %q", s.want)
 		}
+	}
+	if got := l.text.Load(); got != "" {
+		t.Errorf("the reply %q was passed on with the bubble off", got)
+	}
+	if err := (settings{Bubble: true}).save(); err != nil {
+		t.Fatal(err)
+	}
+	// The worst case for the datagram: every byte is escaped in JSON.
+	runClaudeHook(strings.NewReader(`{"hook_event_name":"MessageDisplay","session_id":"a","message_id":"m","delta":"` +
+		strings.Repeat(`\u0001`, 2*speechKept) + `\nthe end"}`))
+	select {
+	case <-states:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the reply did not arrive")
+	}
+	if got := l.text.Load(); got != "the end" {
+		t.Errorf("got the text %q", got)
 	}
 	l.close()
 	if _, err := os.Stat(path); err == nil {

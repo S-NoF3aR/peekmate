@@ -12,6 +12,8 @@ import (
 // default: in particular the global shortcut stays off until it is enabled.
 type settings struct {
 	Shortcut bool `json:"shortcut"`
+	// Bubble lets the Claude Code hook pass on what Claude writes.
+	Bubble bool `json:"bubble"`
 }
 
 func settingsPath() (string, error) {

@@ -52,6 +52,21 @@ var gtk struct {
 	CheckItem    func(string) handle                       `sym:"gtk_check_menu_item_new_with_label"`
 	SetLabel     func(handle, string)                      `sym:"gtk_menu_item_set_label"`
 	Sensitive    func(handle, int32)                       `sym:"gtk_widget_set_sensitive"`
+	// The speech bubble; see bubble.go.
+	LabelNew      func(string) handle              `sym:"gtk_label_new"`
+	LabelText     func(handle, string)             `sym:"gtk_label_set_text"`
+	LabelWrap     func(handle, int32)              `sym:"gtk_label_set_line_wrap"`
+	LabelWrapMode func(handle, int32)              `sym:"gtk_label_set_line_wrap_mode"`
+	LabelMaxChars func(handle, int32)              `sym:"gtk_label_set_max_width_chars"`
+	LabelAlign    func(handle, float32)            `sym:"gtk_label_set_xalign"`
+	TextColor     func(handle, int32, *[4]float64) `sym:"gtk_widget_override_color"`
+	MarginStart   func(handle, int32)              `sym:"gtk_widget_set_margin_start"`
+	MarginEnd     func(handle, int32)              `sym:"gtk_widget_set_margin_end"`
+	MarginTop     func(handle, int32)              `sym:"gtk_widget_set_margin_top"`
+	MarginBottom  func(handle, int32)              `sym:"gtk_widget_set_margin_bottom"`
+	Add           func(handle, handle)             `sym:"gtk_container_add"`
+	Hide          func(handle)                     `sym:"gtk_widget_hide"`
+	PreferredSize func(handle, handle, *[2]int32)  `sym:"gtk_widget_get_preferred_size"`
 }
 var gdk struct {
 	RGBAVisual     func(handle) handle                      `sym:"gdk_screen_get_rgba_visual"`
@@ -60,6 +75,7 @@ var gdk struct {
 	PrimaryMonitor func(handle) handle                      `sym:"gdk_display_get_primary_monitor"`
 	Monitor        func(handle, int32) handle               `sym:"gdk_display_get_monitor"`
 	Workarea       func(handle, *rectangle)                 `sym:"gdk_monitor_get_workarea"`
+	MonitorAt      func(handle, handle) handle              `sym:"gdk_display_get_monitor_at_window"`
 	Seat           func(handle) handle                      `sym:"gdk_display_get_default_seat"`
 	Pointer        func(handle) handle                      `sym:"gdk_seat_get_pointer"`
 	Position       func(handle, handle, *float64, *float64) `sym:"gdk_device_get_position_double"`
@@ -114,26 +130,33 @@ var gobject struct {
 	Unref   func(handle)                                                `sym:"g_object_unref"`
 }
 var cairo struct {
-	Image       func(int32, int32, int32) handle       `sym:"cairo_image_surface_create"`
-	Pixels      func(handle) *uint32                   `sym:"cairo_image_surface_get_data"`
-	Stride      func(handle) int32                     `sym:"cairo_image_surface_get_stride"`
-	Status      func(handle) int32                     `sym:"cairo_surface_status"`
-	Flush       func(handle)                           `sym:"cairo_surface_flush"`
-	Dirty       func(handle)                           `sym:"cairo_surface_mark_dirty"`
-	FreeSurface func(handle)                           `sym:"cairo_surface_destroy"`
-	Context     func(handle) handle                    `sym:"cairo_create"`
-	FreeContext func(handle)                           `sym:"cairo_destroy"`
-	Save        func(handle)                           `sym:"cairo_save"`
-	Restore     func(handle)                           `sym:"cairo_restore"`
-	Operator    func(handle, int32)                    `sym:"cairo_set_operator"`
-	Scale       func(handle, float64, float64)         `sym:"cairo_scale"`
-	Source      func(handle, handle, float64, float64) `sym:"cairo_set_source_surface"`
-	Paint       func(handle)                           `sym:"cairo_paint"`
-	Region      func() handle                          `sym:"cairo_region_create"`
-	RegionRects func(*rectangle, int32) handle         `sym:"cairo_region_create_rectangles"`
-	EqualRegion func(handle, handle) int32             `sym:"cairo_region_equal"`
-	FreeRegion  func(handle)                           `sym:"cairo_region_destroy"`
-	WritePNG    func(handle, string) int32             `sym:"cairo_surface_write_to_png"`
+	Image        func(int32, int32, int32) handle                          `sym:"cairo_image_surface_create"`
+	Pixels       func(handle) *uint32                                      `sym:"cairo_image_surface_get_data"`
+	Stride       func(handle) int32                                        `sym:"cairo_image_surface_get_stride"`
+	Status       func(handle) int32                                        `sym:"cairo_surface_status"`
+	Flush        func(handle)                                              `sym:"cairo_surface_flush"`
+	Dirty        func(handle)                                              `sym:"cairo_surface_mark_dirty"`
+	FreeSurface  func(handle)                                              `sym:"cairo_surface_destroy"`
+	Context      func(handle) handle                                       `sym:"cairo_create"`
+	FreeContext  func(handle)                                              `sym:"cairo_destroy"`
+	Save         func(handle)                                              `sym:"cairo_save"`
+	Restore      func(handle)                                              `sym:"cairo_restore"`
+	Operator     func(handle, int32)                                       `sym:"cairo_set_operator"`
+	Scale        func(handle, float64, float64)                            `sym:"cairo_scale"`
+	Source       func(handle, handle, float64, float64)                    `sym:"cairo_set_source_surface"`
+	Paint        func(handle)                                              `sym:"cairo_paint"`
+	Color        func(handle, float64, float64, float64, float64)          `sym:"cairo_set_source_rgba"`
+	Arc          func(handle, float64, float64, float64, float64, float64) `sym:"cairo_arc"`
+	LineTo       func(handle, float64, float64)                            `sym:"cairo_line_to"`
+	ClosePath    func(handle)                                              `sym:"cairo_close_path"`
+	FillPreserve func(handle)                                              `sym:"cairo_fill_preserve"`
+	LineWidth    func(handle, float64)                                     `sym:"cairo_set_line_width"`
+	Stroke       func(handle)                                              `sym:"cairo_stroke"`
+	Region       func() handle                                             `sym:"cairo_region_create"`
+	RegionRects  func(*rectangle, int32) handle                            `sym:"cairo_region_create_rectangles"`
+	EqualRegion  func(handle, handle) int32                                `sym:"cairo_region_equal"`
+	FreeRegion   func(handle)                                              `sym:"cairo_region_destroy"`
+	WritePNG     func(handle, string) int32                                `sym:"cairo_surface_write_to_png"`
 }
 
 type webpData struct {

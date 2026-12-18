@@ -36,6 +36,7 @@ type overlay struct {
 	syncing                  bool     // set while menus are updated from code
 	claude                   *claudeListener
 	followed                 string  // the state last taken over from Claude Code
+	bubble                   *bubble // nil where windows cannot be placed
 }
 
 func newOverlay(app handle, p *pack, state packState) (*overlay, error) {
@@ -82,9 +83,13 @@ func newOverlay(app handle, p *pack, state packState) (*overlay, error) {
 	}
 	w.tracker.start()
 	signal(win, "draw", func(_, ctx, _ handle) int32 { w.paint(ctx); return 1 })
-	signal(win, "size-allocate", func(_, _, _ handle) { w.updateHitArea() })
+	signal(win, "size-allocate", func(_, _, _ handle) { w.updateHitArea(); w.placeBubble() })
 	signal(win, "map-event", func(_, _, _ handle) int32 { w.updateHitArea(); return 0 })
-	signal(win, "configure-event", func(_, _, _ handle) int32 { w.tracker.moved.Store(true); return 0 })
+	signal(win, "configure-event", func(_, _, _ handle) int32 {
+		w.tracker.moved.Store(true)
+		w.placeBubble()
+		return 0
+	})
 	motion := func(_, event, _ handle) int32 {
 		w.tracker.inside = gdk.Coords(event, &w.tracker.local.X, &w.tracker.local.Y) != 0
 		return 0
@@ -98,6 +103,12 @@ func newOverlay(app handle, p *pack, state packState) (*overlay, error) {
 		fmt.Fprintln(os.Stderr, "Could not read settings, using defaults:", err)
 	}
 	w.shortcut = newGlobalShortcut(func() { w.setLocked(!w.locked) }, w.shortcutChanged)
+	if w.x11 {
+		w.bubble = newBubble(visual)
+		// GTK sometimes reopens a hidden window where it was before, so place
+		// it once more when it is really on the screen.
+		signal(w.bubble.window, "map-event", func(_, _, _ handle) int32 { w.placeBubble(); return 0 })
+	}
 	w.buildMenu()
 	if err := w.buildTray(); err != nil {
 		fmt.Fprintln(os.Stderr, "No tray icon:", err)
@@ -164,7 +175,15 @@ func (w *overlay) followClaude() {
 	if w.window == 0 || w.claude == nil {
 		return
 	}
-	want := w.claude.state.Load().(string)
+	want, text := w.claude.state.Load().(string), ""
+	if w.bubble != nil && w.settings.Bubble {
+		text = w.claude.text.Load().(string)
+	}
+	if text != "" {
+		// The text stays up to be read while Claude already works on, and
+		// the character should look like the one saying it.
+		want = claudeAnswering
+	}
 	if want != w.followed {
 		w.followed = want
 		if state, ok := claudeState(w.pack, want); ok {
@@ -173,6 +192,7 @@ func (w *overlay) followClaude() {
 			}
 		}
 	}
+	w.say(text)
 }
 
 // watchClaude starts following Claude Code. The callback is made once, as
@@ -186,6 +206,10 @@ func (w *overlay) watchClaude() (err error) {
 
 func (w *overlay) close() {
 	w.claude.close()
+	if w.bubble != nil {
+		gtk.Destroy(w.bubble.window)
+		w.bubble = nil
+	}
 	w.tracker.stop()
 	w.shortcut.disable()
 	w.closeTray()
@@ -313,9 +337,7 @@ func (w *overlay) newShortcutItem() handle {
 		}
 		on := gtk.Checked(item) != 0
 		w.settings.Shortcut = on
-		if err := w.settings.save(); err != nil {
-			fmt.Fprintln(os.Stderr, "Could not save settings:", err)
-		}
+		w.saveSettings()
 		w.syncShortcut(on, "")
 		if on {
 			w.shortcut.enable()
@@ -325,6 +347,14 @@ func (w *overlay) newShortcutItem() handle {
 	})
 	w.shortcutItems = append(w.shortcutItems, item)
 	return item
+}
+
+// saveSettings saves the choices made in the menus. They also hold without
+// being saved, until PeekMate quits.
+func (w *overlay) saveSettings() {
+	if err := w.settings.save(); err != nil {
+		fmt.Fprintln(os.Stderr, "Could not save settings:", err)
+	}
 }
 
 // shortcutChanged reports the portal's answer. A failure leaves the saved
@@ -475,6 +505,7 @@ func (w *overlay) buildMenu() {
 	gtk.MenuAppend(w.menu, lock)
 	signal(lock, "activate", func(_, _ handle) { w.setLocked(true) })
 	gtk.MenuAppend(w.menu, w.newShortcutItem())
+	gtk.MenuAppend(w.menu, w.newBubbleItem())
 	gtk.MenuAppend(w.menu, gtk.Separator())
 	quit := gtk.MenuItem("Quit")
 	gtk.MenuAppend(w.menu, quit)
