@@ -34,6 +34,8 @@ type overlay struct {
 	shortcut                 *globalShortcut
 	shortcutItems            []handle // the check item in each menu
 	syncing                  bool     // set while menus are updated from code
+	claude                   *claudeListener
+	followed                 string  // the state last taken over from Claude Code
 }
 
 func newOverlay(app handle, p *pack, state packState) (*overlay, error) {
@@ -124,6 +126,9 @@ func newOverlay(app handle, p *pack, state packState) (*overlay, error) {
 	if w.settings.Shortcut {
 		w.shortcut.enable()
 	}
+	if err := w.watchClaude(); err != nil {
+		fmt.Fprintln(os.Stderr, "Not following Claude Code:", err)
+	}
 	return w, nil
 }
 
@@ -153,7 +158,34 @@ func (w *overlay) onTimer() int32 {
 	return 0
 }
 
+// followClaude shows what the Claude Code sessions are doing. It changes the
+// animation only when that changes, so a state picked by hand stays until then.
+func (w *overlay) followClaude() {
+	if w.window == 0 || w.claude == nil {
+		return
+	}
+	want := w.claude.state.Load().(string)
+	if want != w.followed {
+		w.followed = want
+		if state, ok := claudeState(w.pack, want); ok {
+			if err := w.setState(state); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+			}
+		}
+	}
+}
+
+// watchClaude starts following Claude Code. The callback is made once, as
+// purego never frees one. g_timeout_add may be called from any thread; the
+// callback then runs on the GTK thread.
+func (w *overlay) watchClaude() (err error) {
+	apply := purego.NewCallback(func(_ handle) int32 { w.followClaude(); return 0 })
+	w.claude, err = listenClaude(func() { glib.Timeout(0, apply, 0) })
+	return err
+}
+
 func (w *overlay) close() {
+	w.claude.close()
 	w.tracker.stop()
 	w.shortcut.disable()
 	w.closeTray()

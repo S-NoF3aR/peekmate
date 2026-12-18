@@ -1,0 +1,9 @@
+{
+  "name": "peekmate",
+  "version": "0.1.0",
+  "description": "Lets your PeekMate desktop character react to Claude Code",
+  "author": { "name": "S-NoF3aR", "url": "https://github.com/S-NoF3aR" },
+  "homepage": "https://github.com/S-NoF3aR/peekmate",
+  "repository": "https://github.com/S-NoF3aR/peekmate",
+  "license": "MIT"
+}

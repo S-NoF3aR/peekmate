@@ -15,11 +15,13 @@ import (
 const usage = `peekmate [--pack DIR] [STATE]
 peekmate lock|unlock|status|quit
 peekmate setup DIR
+peekmate claude-hook
 peekmate --version
 
 Launch the character, or control the running copy. STATE is one
 of the sprite pack's states. --pack loads a sprite pack folder instead of the built-in one. setup opens
-a page in the browser for building the sprite pack in DIR.
+a page in the browser for building the sprite pack in DIR. claude-hook passes a
+Claude Code event to the running copy; the Claude Code plugin calls it.
 Drag the character to move it. Right-click for animation, size, click-through,
 or quit. Launch again to unlock it. Shift + right-click opens the desktop's
 window menu where supported. The head and eyes follow available mouse positions.
@@ -29,7 +31,7 @@ window menu where supported. The head and eyes follow available mouse positions.
 // act on a running copy and never open a window.
 func command(s string) bool {
 	switch s {
-	case "lock", "unlock", "status", "quit", "setup":
+	case "lock", "unlock", "status", "quit", "setup", claudeHook:
 		return true
 	}
 	return false
@@ -131,6 +133,10 @@ func run(args []string) int {
 	}
 	if len(args) > 0 && args[0] == "setup" {
 		return runSetup(args[1:])
+	}
+	if len(args) > 0 && args[0] == claudeHook {
+		runClaudeHook(os.Stdin)
+		return 0
 	}
 	inv, err := parseArgs(args)
 	if err == nil {

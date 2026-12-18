@@ -1,0 +1,12 @@
+{
+  "name": "peekmate",
+  "description": "The Claude Code plugin for PeekMate, an animated desktop character for Linux",
+  "owner": { "name": "S-NoF3aR" },
+  "plugins": [
+    {
+      "name": "peekmate",
+      "source": "./claude-plugin",
+      "description": "Lets your PeekMate desktop character react to Claude Code"
+    }
+  ]
+}

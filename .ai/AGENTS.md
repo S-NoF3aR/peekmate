@@ -22,6 +22,12 @@ the top of the repository. The module path is `github.com/S-NoF3aR/peekmate`.
 - The character is a **sprite pack**: a folder with animated WebPs and a
   `pack.json` (`pack.go`). `peekmate setup DIR` edits one in the browser
   (`setup.go`, `setup.html`, `track.go`).
+- `peekmate claude-hook` is run by the Claude Code plugin in
+  `claude-plugin/` on every session event, and Claude Code waits for it. Keep
+  it fast (no GTK), silent and always successful, and never forward prompts,
+  replies or tool data.
+  Raise the version in `plugin.json` when the plugin changes, or installed
+  copies do not update.
 
 `README.md` has a table of what each file does.
 

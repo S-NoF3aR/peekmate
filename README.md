@@ -141,6 +141,34 @@ only act on a running copy: when nothing is running, `lock` and `unlock`
 exit with status 1, `status` prints `stopped` and `quit` does nothing.
 A state stays active until the next command.
 
+## Claude Code
+
+The character can follow your [Claude Code](https://code.claude.com)
+sessions: it thinks while Claude works, answers while Claude writes, and goes
+back to idle when Claude is done, is interrupted, or waits for you to approve
+something.
+
+Put `peekmate` on your `PATH`, in `~/.local/bin` or in `~/go/bin`, then
+install the plugin from inside Claude Code 2.1.335 or later:
+
+```
+/plugin install peekmate --marketplace S-NoF3aR/peekmate
+```
+
+Start PeekMate as usual. Sessions that were already open follow after
+`/reload-plugins`.
+
+- The plugin never starts PeekMate. When it is not running, nothing happens.
+- With several sessions, the character shows the one that was active last.
+- The pack needs a `thinking` state. Without `answering` it keeps thinking,
+  and without `idle` it rests in its first state.
+- A state you pick yourself stays until Claude Code's activity next changes.
+- Only sessions on the same computer and desktop login are followed, not
+  cloud sessions.
+- The plugin passes on the kind of event and the session's ID over a socket in
+  `$XDG_RUNTIME_DIR` that only you can open. Prompts and replies are never
+  passed on, and nothing goes over the network.
+
 ## Tray icon and global shortcut
 
 The tray menu has **Click through character**, **Global shortcut** and
@@ -261,6 +289,8 @@ Shift + right-click opens the compositor's window menu.
 | `tray.go` | Tray icon through libappindicator |
 | `shortcut.go` | Global shortcut through the desktop portal |
 | `settings.go` | Saved settings |
+| `claude.go` | Following Claude Code sessions, and the hook command that reports them |
+| `claude-plugin/`, `.claude-plugin/` | The Claude Code plugin and the marketplace file that lists it |
 | `version.go` | `--version`, from the build info or `-ldflags -X main.version` |
 | `native_linux.go` | Bindings for the native library functions used |
 | `sprites/` | The default pack (not in git); `-tags builtin` embeds it |
